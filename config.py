@@ -15,6 +15,13 @@ except ImportError:  # pragma: no cover
 ROOT = Path(__file__).resolve().parent
 if load_dotenv is not None:
     load_dotenv(ROOT / ".env")
+    _state_env = os.environ.get("SKYDIVE_STATE_DIR", "").strip()
+    _user_state = (
+        Path(_state_env).expanduser()
+        if _state_env
+        else Path.home() / ".config" / "skydive"
+    )
+    load_dotenv(_user_state / ".env")
 
 SAFETY_MODES = ("review", "assist", "auto", "guide", "legacy")
 DEFAULT_MODEL = "gpt-6.2-sol"

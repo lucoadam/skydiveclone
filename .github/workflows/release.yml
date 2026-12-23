@@ -1,0 +1,98 @@
+name: Release macOS universal DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without v)"
+        required: true
+        default: "0.1.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install build dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements-build.txt
+      - name: Build native app
+        env:
+          SKYDIVE_VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          VERSION="${SKYDIVE_VERSION#v}"
+          SKYDIVE_VERSION="$VERSION" ./packaging/build_app.sh "${{ matrix.arch }}"
+      - name: Smoke test frozen app
+        run: |
+          APP="dist/${{ matrix.arch }}/Skydive.app/Contents/MacOS/Skydive"
+          "$APP" --help >/dev/null
+          "$APP" --webrtc-self-test --fps 20
+          lipo -archs "$APP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Skydive-${{ matrix.arch }}
+          path: dist/${{ matrix.arch }}/Skydive.app
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve release version
+        id: release_meta
+        run: |
+          RAW="${{ inputs.version || github.ref_name }}"
+          VERSION="${RAW#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Merge universal app and build DMG
+        env:
+          SKYDIVE_VERSION: ${{ steps.release_meta.outputs.version }}
+        run: |
+          VERSION="${SKYDIVE_VERSION}"
+          python3 packaging/make_universal.py \
+            artifacts/Skydive-arm64/Skydive.app \
+            artifacts/Skydive-x86_64/Skydive.app \
+            dist/universal/Skydive.app
+          bash packaging/build_dmg.sh \
+            dist/universal/Skydive.app "$VERSION" "dist/Skydive-${VERSION}-universal.dmg"
+      - name: Verify universal bundle
+        run: |
+          lipo -archs dist/universal/Skydive.app/Contents/MacOS/Skydive | tee /tmp/skydive_archs.txt
+          grep -q arm64 /tmp/skydive_archs.txt
+          grep -q x86_64 /tmp/skydive_archs.txt
+          dist/universal/Skydive.app/Contents/MacOS/Skydive --webrtc-self-test --fps 20
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 dist/universal/Skydive.app/Contents/MacOS/Skydive --help >/dev/null
+            echo "Rosetta x86_64 launch OK"
+          fi
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: Skydive ${{ steps.release_meta.outputs.tag }}
+          files: dist/Skydive-*-universal.dmg
+          generate_release_notes: true

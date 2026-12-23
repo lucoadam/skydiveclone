@@ -44,6 +44,13 @@ def bar_ignore_rect(screen_width: float) -> tuple[float, float, float, float]:
     return (left, 16.0, right, 190.0)
 
 
+def _helper_command(extra: list[str]) -> list[str]:
+    """Spawn this helper as a Python script or as a frozen app subcommand."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--skydive-helper", "bar", *extra]
+    return [sys.executable, os.path.abspath(__file__), *extra]
+
+
 class CommandBar:
     """Client used by the main process to spawn and talk to the bar GUI."""
 
@@ -64,7 +71,7 @@ class CommandBar:
             return
         try:
             self._proc = subprocess.Popen(
-                [sys.executable, os.path.abspath(__file__), "--serve", target],
+                _helper_command(["--serve", target]),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,

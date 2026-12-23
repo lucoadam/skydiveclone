@@ -4,6 +4,15 @@ Open-source macOS desktop agent for OpenAI, Anthropic-compatible endpoints and G
 
 Inspired by OpenAI's Skydive demo (live screen → AI operates the computer). This project rebuilds the same loop locally with your own OpenAI API key.
 
+## Download macOS app (universal DMG)
+
+Builds are published on the [GitHub Releases page](https://github.com/lucoadam/skydiveclone/releases/latest) as `Skydive-<version>-universal.dmg` — one universal2 app containing both **Apple Silicon (arm64)** and **Intel (x86_64)** slices. The build is ad-hoc signed (not notarized); on first launch right-click **Skydive.app → Open**, or run `xattr -dr com.apple.quarantine /Applications/Skydive.app`.
+
+- Double-click **Skydive.app** to open the floating command bar in auto mode.
+- Credentials are read from `~/.config/skydive/.env` (or environment variables). The bundled app does not include your `.env`.
+- Terminal flags work through the app binary: `/Applications/Skydive.app/Contents/MacOS/Skydive --webrtc "URL" --capture-backend sck --fps 60 --bar --mode auto`.
+- Use `--no-hud` / `SKYDIVE_HUD=false` or the bar controls as usual. The bundled app is self-contained (bundled Python, PyObjC, PyAV/FFmpeg, aiortc, ScreenCaptureKit bindings); no Homebrew Python is required.
+
 ## Desktop overlays and walkthroughs
 
 Run `.venv/bin/python skydive.py --desktop --bar`, switch to the app you want to use, and enter a command in the floating bar. Desktop cues are on by default. A numbered note and orange ring show the proposed action before approval. When Skydive knows the control bounds, it outlines the button too. Drag actions show an arrow. The overlay lets clicks pass through to your app.

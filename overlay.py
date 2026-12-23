@@ -32,6 +32,13 @@ def note_origin(x, y, width, height, screen, highlight=None):
     return bx, max(top + 8, min(top + h - height - 8, by))
 
 
+def _helper_command(extra: list[str]) -> list[str]:
+    """Spawn this helper as a Python script or as a frozen app subcommand."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--skydive-helper", "overlay", *extra]
+    return [sys.executable, os.path.abspath(__file__), *extra]
+
+
 class Overlay:
     """Client that spawns and feeds the HUD subprocess."""
 
@@ -52,7 +59,7 @@ class Overlay:
             return True
         try:
             self._proc = subprocess.Popen(
-                [sys.executable, os.path.abspath(__file__), "--serve", json.dumps(self.bounds)],
+                _helper_command(["--serve", json.dumps(self.bounds)]),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,

@@ -14,3 +14,5 @@ pyobjc-framework-ScreenCaptureKit>=11.0
 websockets>=15,<17
 aiortc>=1.14,<2
 av>=14,<20
+cryptography>=46,<49
+pyOpenSSL>=25,<26.3
