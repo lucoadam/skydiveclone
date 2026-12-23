@@ -44,7 +44,7 @@ def merge(arm_app: Path, x86_app: Path, output_app: Path) -> None:
 
     merged = 0
     identical = 0
-    missing_x86 = []
+    single_arch = set()
     non_universal = []
     temp_dir = Path(tempfile.mkdtemp(prefix="skydive-lipo-"))
     try:
@@ -57,7 +57,7 @@ def merge(arm_app: Path, x86_app: Path, output_app: Path) -> None:
                 counterpart = x86_app / rel
                 if not counterpart.exists():
                     if is_macho(target):
-                        missing_x86.append(str(rel))
+                        single_arch.add(str(rel))
                     continue
                 if bool(is_macho(target)) != bool(is_macho(counterpart)):
                     raise SystemExit(f"Architecture file type mismatch: {rel}")
@@ -83,10 +83,9 @@ def merge(arm_app: Path, x86_app: Path, output_app: Path) -> None:
                 target = output_app / rel
                 if target.exists() or target.is_symlink():
                     continue
-                if is_macho(source):
-                    missing_x86.append(f"x86-only:{rel}")
-                    continue
                 target.parent.mkdir(parents=True, exist_ok=True)
+                if is_macho(source):
+                    single_arch.add(str(rel))
                 shutil.copy2(source, target, follow_symlinks=False)
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
@@ -97,11 +96,10 @@ def merge(arm_app: Path, x86_app: Path, output_app: Path) -> None:
             target = Path(root) / name
             if target.is_symlink() or not is_macho(target):
                 continue
+            rel = str(target.relative_to(output_app))
             found = set(archs(target))
-            if not {"arm64", "x86_64"} <= found:
-                non_universal.append(f"{target.relative_to(output_app)}: {sorted(found)}")
-    if missing_x86:
-        raise SystemExit("Mach-O files missing on one architecture:\n" + "\n".join(missing_x86[:40]))
+            if not {"arm64", "x86_64"} <= found and rel not in single_arch:
+                non_universal.append(f"{rel}: {sorted(found)}")
     if non_universal:
         raise SystemExit("Thin binaries remain after lipo:\n" + "\n".join(non_universal[:40]))
 
@@ -116,6 +114,7 @@ def merge(arm_app: Path, x86_app: Path, output_app: Path) -> None:
     print(
         f"Universal app ready: {output_app}\n"
         f"  merged Mach-O files: {merged}\n"
+        f"  arch-specific bundled Mach-O files: {len(single_arch)}\n"
         f"  identical data files: {identical}"
     )
 

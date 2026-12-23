@@ -47,10 +47,13 @@ jobs:
           "$APP" --help >/dev/null
           "$APP" --webrtc-self-test --fps 20
           lipo -archs "$APP"
+      - name: Archive app with symlinks preserved
+        run: |
+          tar -czf "Skydive-${{ matrix.arch }}.tar.gz" -C "dist/${{ matrix.arch }}" Skydive.app
       - uses: actions/upload-artifact@v4
         with:
-          name: Skydive-${{ matrix.arch }}
-          path: dist/${{ matrix.arch }}/Skydive.app
+          name: Skydive-${{ matrix.arch }}-bundle
+          path: Skydive-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
 
   release:
@@ -73,9 +76,12 @@ jobs:
           SKYDIVE_VERSION: ${{ steps.release_meta.outputs.version }}
         run: |
           VERSION="${SKYDIVE_VERSION}"
+          mkdir -p artifacts/arm64 artifacts/x86_64
+          tar -xzf artifacts/Skydive-arm64-bundle/Skydive-arm64.tar.gz -C artifacts/arm64
+          tar -xzf artifacts/Skydive-x86_64-bundle/Skydive-x86_64.tar.gz -C artifacts/x86_64
           python3 packaging/make_universal.py \
-            artifacts/Skydive-arm64/Skydive.app \
-            artifacts/Skydive-x86_64/Skydive.app \
+            artifacts/arm64/Skydive.app \
+            artifacts/x86_64/Skydive.app \
             dist/universal/Skydive.app
           bash packaging/build_dmg.sh \
             dist/universal/Skydive.app "$VERSION" "dist/Skydive-${VERSION}-universal.dmg"
